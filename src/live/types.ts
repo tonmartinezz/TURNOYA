@@ -29,7 +29,7 @@ export type Ticket = {
   estimatedMinutes: number
   updatedAt: string
   isOpen: boolean
-  current: { code: string counter: number }[]
+  current: { code: string; counter: number }[]
 }
 export type SavedTicket = {
   id?: string
@@ -74,6 +74,6 @@ export type Snapshot = {
   tickets: AdminTicket[]
   completed: number
   cancelled: number
-  invites: { email: string createdAt: string }[]
-  members: { id: string email: string role: string }[]
+  invites: { email: string; createdAt: string }[]
+  members: { id: string; email: string; role: string }[]
 }

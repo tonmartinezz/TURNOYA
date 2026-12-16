@@ -14,7 +14,7 @@ export async function api<T>(
   op: string,
   params: Record<string, string> = {},
   payload?: unknown,
-  auth?: { token?: string key?: string },
+  auth?: { token?: string; key?: string },
 ): Promise<T> {
   const query = new URLSearchParams({ op, ...params })
   const response = await fetch(`/api?${query}`, {
@@ -48,7 +48,7 @@ export async function api<T>(
 }
 export function getAuth() {
   return (authClient ??= (async () => {
-    const c = await api<{ url: string publishableKey: string }>("config")
+    const c = await api<{ url: string; publishableKey: string }>("config")
     return createClient(c.url, c.publishableKey, {
       auth: {
         persistSession: true,

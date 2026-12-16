@@ -123,7 +123,7 @@ function Display({ slug }: { slug: string }) {
           name: string
           isOpen: boolean
           waiting: number
-          calls: { code: string counter: number status: string }[]
+          calls: { code: string; counter: number; status: string }[]
         }>("display", { slug }),
       [slug],
     ),

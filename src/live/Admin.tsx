@@ -298,7 +298,7 @@ function ServiceForm({
     </form>
   )
 }
-function Dashboard({ token, venueId }: { token: string venueId: string }) {
+function Dashboard({ token, venueId }: { token: string; venueId: string }) {
   const task = useCallback(
       () =>
         api<Snapshot>("admin-snapshot", { venue: venueId }, undefined, {
