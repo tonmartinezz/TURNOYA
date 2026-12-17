@@ -48,7 +48,7 @@ test("capabilities are hashed before database operations", () => {
   assert.notEqual(hashCredential("a".repeat(64)), "a".repeat(64))
 })
 
-test("health works with RPC-only database access and fails closed on outages", async (t) => {
+function configuredEnvironment(t) {
   const values = {
     SUPABASE_URL: "https://turnoya-test.supabase.co",
     SUPABASE_PUBLISHABLE_KEY: "test-publishable-key",
@@ -65,6 +65,11 @@ test("health works with RPC-only database access and fails closed on outages", a
       else process.env[key] = value
     }
   })
+  return values
+}
+
+test("health works with RPC-only database access and fails closed on outages", async (t) => {
+  const values = configuredEnvironment(t)
   let unavailable = false
   t.mock.method(globalThis, "fetch", async (input, init) => {
     const url = new URL(String(input))
@@ -88,4 +93,52 @@ test("health works with RPC-only database access and fails closed on outages", a
   await handler(request("GET", "/api?op=health"), failed)
   assert.equal(failed.statusCode, 503)
   assert.deepEqual(failed.value, { ready: false })
+})
+
+test("staff API verifies tokens and email with Auth before accessing queue data", async (t) => {
+  const values = configuredEnvironment(t)
+  const token = "test-access-token"
+  let authStatus = 200
+  let user = {
+    id: "9d8e8558-f9b1-42b9-9f22-60ed4d6d6c9e",
+    email_confirmed_at: "2026-12-17T10:00:00Z",
+  }
+  let dataCalls = 0
+  t.mock.method(globalThis, "fetch", async (input, init) => {
+    const url = new URL(String(input))
+    const headers = new Headers(init.headers)
+    assert.equal(url.origin, values.SUPABASE_URL)
+    assert.equal(headers.get("apikey"), values.SUPABASE_PUBLISHABLE_KEY)
+    assert.equal(headers.get("authorization"), `Bearer ${token}`)
+    if (url.pathname === "/auth/v1/user")
+      return Response.json(user, { status: authStatus })
+    assert.equal(url.pathname, "/rest/v1/rpc/ty_list_venues")
+    dataCalls++
+    return Response.json([])
+  })
+  async function check(status, error) {
+    const r = response()
+    await handler(request("GET", "/api?op=admin-venues", {
+      authorization: `Bearer ${token}`,
+    }), r)
+    assert.equal(r.statusCode, status)
+    if (error) assert.equal(r.value.error, error)
+    else assert.deepEqual(r.value, [])
+  }
+  authStatus = 401
+  await check(401, "UNAUTHORIZED")
+  authStatus = 503
+  await check(503, "UNAVAILABLE")
+  authStatus = 200
+  user = { ...user, email_confirmed_at: null }
+  await check(403, "EMAIL_UNCONFIRMED")
+  user = { id: "invalid-user-shape" }
+  await check(503, "UNAVAILABLE")
+  assert.equal(dataCalls, 0)
+  user = {
+    id: "9d8e8558-f9b1-42b9-9f22-60ed4d6d6c9e",
+    email_confirmed_at: "2026-12-17T10:00:00Z",
+  }
+  await check(200)
+  assert.equal(dataCalls, 1)
 })

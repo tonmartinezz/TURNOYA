@@ -143,6 +143,24 @@ function secretMatches(a: string, b: string) {
   return x.length === y.length && timingSafeEqual(x, y)
 }
 
+async function requireVerifiedUser(url: string, publishable: string, token: string) {
+  // Verify with Supabase Auth itself; never trust a client-supplied user object.
+  const response = await fetch(`${url.replace(/\/$/, "")}/auth/v1/user`, {
+    headers: { apikey: publishable, Authorization: `Bearer ${token}` },
+    signal: AbortSignal.timeout(12000),
+  })
+  if ([400, 401, 403].includes(response.status))
+    throw new HttpError(401, "UNAUTHORIZED")
+  if (!response.ok) throw new HttpError(503, "UNAVAILABLE")
+  const result = z.object({
+    id: uuid,
+    email_confirmed_at: z.string().nullable().optional(),
+  }).safeParse(await response.json())
+  if (!result.success) throw new HttpError(503, "UNAVAILABLE")
+  if (!result.data.email_confirmed_at)
+    throw new HttpError(403, "EMAIL_UNCONFIRMED")
+}
+
 export default async function handler(req: Request, res: ServerResponse) {
   res.setHeader("Cache-Control", "no-store")
   res.setHeader("X-Content-Type-Options", "nosniff")
@@ -258,13 +276,8 @@ export default async function handler(req: Request, res: ServerResponse) {
       /^Bearer (.+)$/,
     )?.[1]
     if (!token) throw new HttpError(401, "UNAUTHORIZED")
+    await requireVerifiedUser(conf.url, conf.publishable, token)
     const db = client(conf.url, conf.publishable, token)
-    const {
-      data: { user },
-      error,
-    } = await db.auth.getUser(token)
-    if (error || !user) throw new HttpError(401, "UNAUTHORIZED")
-    if (!user.email_confirmed_at) throw new HttpError(403, "EMAIL_UNCONFIRMED")
     if (op === "admin-venues" && req.method === "GET")
       return send(res, 200, await rpc(db, "ty_list_venues"))
     if (op === "admin-snapshot" && req.method === "GET")
