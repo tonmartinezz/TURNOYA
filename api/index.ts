@@ -258,9 +258,19 @@ export default async function handler(req: Request, res: ServerResponse) {
     }
     if (op === "ticket-action" && req.method === "POST") {
       const p = z
-        .object({ id: uuid, action: z.enum(["cancel", "arrive"]) })
+        .object({
+          id: uuid,
+          action: z.enum(["cancel", "arrive"]),
+          callVersion: z.number().int().positive().optional(),
+        })
         .strict()
         .parse(payload)
+      if (p.action === "arrive" && p.callVersion !== undefined)
+        return send(res, 200, await rpc(client(conf.url, conf.secret), "ty_confirm_arrival", {
+          p_ticket: p.id,
+          p_hash: hashCredential(credential.parse(req.headers["x-ticket-key"])),
+          p_call_version: p.callVersion,
+        }))
       return send(
         res,
         200,

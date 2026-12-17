@@ -1,7 +1,7 @@
 // Local acceptance-test fixture. It binds ONLY to loopback, uses ephemeral PGlite
 // and fake Auth accounts. Never deploy this file as an authentication service.
 import { createServer } from "node:http"
-import { readFile } from "node:fs/promises"
+import { readFile, readdir } from "node:fs/promises"
 import { spawn } from "node:child_process"
 import { PGlite } from "@electric-sql/pglite"
 const db = new PGlite(),
@@ -41,15 +41,9 @@ await db.exec(
 )
 for (const u of users)
   await db.query("insert into auth.users values($1,$2,now())", [u.id, u.email])
-await db.exec(
-  await readFile(
-    new URL(
-      "../supabase/migrations/202612150001_shared_queue.sql",
-      import.meta.url,
-    ),
-    "utf8",
-  ),
-)
+for (const migration of (await readdir(new URL("../supabase/migrations/", import.meta.url))).filter((name) => name.endsWith(".sql")).sort()) {
+  await db.exec(await readFile(new URL(`../supabase/migrations/${migration}`, import.meta.url), "utf8"))
+}
 async function rpc(name, args, role, user) {
   return db.transaction(async (tx) => {
     await tx.exec(`set local role ${role}`)

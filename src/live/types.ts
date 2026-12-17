@@ -25,6 +25,8 @@ export type Ticket = {
   venueSlug: string
   counter: number | null
   arrivedAt: string | null
+  callVersion?: number
+  calledAt?: string | null
   ahead: number
   estimatedMinutes: number
   updatedAt: string
@@ -66,6 +68,8 @@ export type AdminTicket = {
   counter: number | null
   createdAt: string
   arrivedAt: string | null
+  callVersion?: number
+  calledAt?: string | null
 }
 export type Snapshot = {
   venue: AdminVenue

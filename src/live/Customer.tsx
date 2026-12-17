@@ -8,6 +8,8 @@ import {
   readTicket,
 } from "./api"
 import type { SavedTicket, Ticket, Venue } from "./types"
+import CallAlert from "./CallAlert"
+import { acceptTicketUpdate } from "./calls"
 import {
   Brand,
   ErrorBox,
@@ -46,11 +48,14 @@ export default function Customer({ slug }: { slug: string }) {
     const t = ticketQuery.data
     if (t)
       setTicket((current) =>
-        !current || Date.parse(t.updatedAt) >= Date.parse(current.updatedAt)
+        acceptTicketUpdate(current, t)
           ? t
           : current,
       )
   }, [ticketQuery.data])
+  useEffect(() => {
+    if (ticket?.status !== "waiting") setCancel(false)
+  }, [ticket?.status])
   useEffect(() => {
     if (cancel) dialogRef.current?.showModal()
     else dialogRef.current?.close()
@@ -60,7 +65,7 @@ export default function Customer({ slug }: { slug: string }) {
   }, [venue, selected])
   const announce = useAnnouncement(
     ticket
-      ? `${ticket.code}: ${ticket.status}. ${ticket.ahead} persones davant.`
+      ? `${ticket.code}: ${ticket.status}. ${ticket.ahead} persones davant. Crida ${ticket.callVersion ?? 0}.`
       : "",
   )
   async function create() {
@@ -100,7 +105,11 @@ export default function Customer({ slug }: { slug: string }) {
     setError("")
     try {
       setTicket(
-        await api<Ticket>("ticket-action", {}, { id: ticket.id, action }, {
+        await api<Ticket>("ticket-action", {}, {
+          id: ticket.id,
+          action,
+          ...(action === "arrive" && ticket.callVersion ? { callVersion: ticket.callVersion } : {}),
+        }, {
           key: saved.key,
         }),
       )
@@ -293,7 +302,7 @@ export default function Customer({ slug }: { slug: string }) {
                     {ticket.status === "waiting"
                       ? "SEGUIMENT DEL TORN"
                       : ticket.status === "called"
-                        ? "ÉS EL TEU TORN"
+                        ? (ticket.callVersion ?? 1) > 1 ? "T’HAN TORNAT A CRIDAR" : "ÉS EL TEU TORN"
                         : ticket.status === "serving"
                           ? "ATENCIÓ EN CURS"
                           : "TORN TANCAT"}
@@ -313,6 +322,7 @@ export default function Customer({ slug }: { slug: string }) {
                     </div>
                   )}
                 </div>
+                <CallAlert ticket={ticket} />
                 {ticket.status === "waiting" && (
                   <>
                     <div className="queue-card">

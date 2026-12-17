@@ -322,7 +322,9 @@ function Dashboard({ token, venueId }: { token: string; venueId: string }) {
       await api<Snapshot>("admin-action", {}, { venue: venueId, ...data }, {
         token,
       })
-      setInfo("Acció completada.")
+      setInfo(data.action === "recall"
+        ? "Torn tornat a cridar. El client veurà un avís nou i haurà de confirmar de nou l’arribada."
+        : "Acció completada.")
       query.refresh()
     } catch (e) {
       setError(message(e))
@@ -446,6 +448,7 @@ function Dashboard({ token, venueId }: { token: string; venueId: string }) {
                     </span>
                   </div>
                   {t.alias && <p>{t.alias}</p>}
+                  {(t.callVersion ?? 0) > 1 && <p>Crida repetida · Avís {(t.callVersion ?? 1)}</p>}
                   <p>
                     {t.status === "serving"
                       ? "Atenció en curs"

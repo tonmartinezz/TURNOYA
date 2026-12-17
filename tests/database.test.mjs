@@ -1,6 +1,6 @@
 import test, { before, after } from "node:test"
 import assert from "node:assert/strict"
-import { readFile } from "node:fs/promises"
+import { readFile, readdir } from "node:fs/promises"
 import { randomUUID, createHash } from "node:crypto"
 import { PGlite } from "@electric-sql/pglite"
 
@@ -25,15 +25,9 @@ before(async () => {
       "staff@example.test",
     ],
   )
-  await db.exec(
-    await readFile(
-      new URL(
-        "../supabase/migrations/202612150001_shared_queue.sql",
-        import.meta.url,
-      ),
-      "utf8",
-    ),
-  )
+  for (const migration of (await readdir(new URL("../supabase/migrations/", import.meta.url))).filter((name) => name.endsWith(".sql")).sort()) {
+    await db.exec(await readFile(new URL(`../supabase/migrations/${migration}`, import.meta.url), "utf8"))
+  }
 })
 after(async () => {
   await db?.close()
@@ -235,6 +229,38 @@ test("cancellation is persistent, idempotent and removes the customer from the q
   assert.equal((await customer(two)).ahead, 0)
   await admin(v.id, "call_next", null, { counter: 2 })
   assert.equal((await customer(two)).status, "called")
+})
+test("recalling an arrived customer resets arrival and rejects old confirmations", async () => {
+  const v = await venue(), one = await issue(v)
+  await admin(v.id, "call_next", null, { counter: 1 })
+  let t = await customer(one)
+  assert.equal(t.callVersion, 1)
+  async function arrive(version, key = one.key) {
+    return (await as("service_role", null,
+      "select public.ty_confirm_arrival($1,$2,$3) as value",
+      [one.ticket.id, key, version])).rows[0].value
+  }
+  assert.ok((await arrive(1)).arrivedAt)
+  await admin(v.id, "recall", one.ticket.id)
+  t = await customer(one)
+  assert.equal(t.callVersion, 2)
+  assert.equal(t.arrivedAt, null)
+  assert.equal(t.status, "called")
+  assert.ok(t.calledAt)
+  assert.equal((await rpc("ty_admin_snapshot", [v.id])).tickets[0].arrivedAt, null)
+  assert.equal((await as("anon", null, "select public.ty_display($1) as value", [v.slug])).rows[0].value.calls[0].callVersion, 2)
+  await assert.rejects(arrive(1), /INVALID_TRANSITION/)
+  await assert.rejects(customer(one, "arrive"), /INVALID_TRANSITION/)
+  await assert.rejects(arrive(2, hash("wrong-key")), /NOT_FOUND/)
+  assert.equal((await customer(one)).arrivedAt, null)
+  const confirmed = await arrive(2)
+  assert.ok(confirmed.arrivedAt)
+  assert.equal((await arrive(2)).arrivedAt, confirmed.arrivedAt)
+  await admin(v.id, "recall", one.ticket.id)
+  assert.equal((await customer(one)).callVersion, 3)
+  assert.equal((await customer(one)).arrivedAt, null)
+  await admin(v.id, "start", one.ticket.id)
+  await assert.rejects(admin(v.id, "recall", one.ticket.id), /INVALID_TRANSITION/)
 })
 test("closed queues reject new requests and invalid counters cannot call a turn", async () => {
   const v = await venue()

@@ -150,7 +150,7 @@ function Display({ slug }: { slug: string }) {
           name: string
           isOpen: boolean
           waiting: number
-          calls: { code: string; counter: number; status: string }[]
+          calls: { code: string; counter: number; status: string; callVersion?: number }[]
         }>("display", { slug }),
       [slug],
     ),
@@ -165,7 +165,7 @@ function Display({ slug }: { slug: string }) {
           <ErrorBox text={query.error} />
           {query.data?.calls.length ? (
             query.data.calls.map((c) => (
-              <article className="display-call" key={c.code}>
+              <article className="display-call" key={`${c.code}:${c.callVersion ?? 0}`}>
                 <strong>{c.code}</strong>
                 <span>Taulell {c.counter}</span>
               </article>
