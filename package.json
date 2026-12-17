@@ -5,12 +5,12 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && tsc --noEmit -p api/tsconfig.json && vite build",
     "preview": "vite preview",
     "format": "oxfmt",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p api/tsconfig.json",
     "test": "node --experimental-transform-types --test tests/*.test.mjs",
-    "check": "node --experimental-transform-types --test tests/*.test.mjs && tsc --noEmit && vite build"
+    "check": "node --experimental-transform-types --test tests/*.test.mjs && tsc --noEmit && tsc --noEmit -p api/tsconfig.json && vite build"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",

@@ -47,3 +47,45 @@ test("capabilities are hashed before database operations", () => {
   assert.match(hashCredential("a".repeat(64)), /^[a-f0-9]{64}$/)
   assert.notEqual(hashCredential("a".repeat(64)), "a".repeat(64))
 })
+
+test("health works with RPC-only database access and fails closed on outages", async (t) => {
+  const values = {
+    SUPABASE_URL: "https://turnoya-test.supabase.co",
+    SUPABASE_PUBLISHABLE_KEY: "test-publishable-key",
+    SUPABASE_SECRET_KEY: "test-server-secret",
+    RATE_LIMIT_SALT: "test-rate-salt-which-is-at-least-32-characters",
+  }
+  const previous = Object.fromEntries(
+    Object.keys(values).map((key) => [key, process.env[key]]),
+  )
+  Object.assign(process.env, values)
+  t.after(() => {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[key]
+      else process.env[key] = value
+    }
+  })
+  let unavailable = false
+  t.mock.method(globalThis, "fetch", async (input, init) => {
+    const url = new URL(String(input))
+    assert.equal(url.origin, values.SUPABASE_URL)
+    assert.equal(new Headers(init.headers).get("apikey"), values.SUPABASE_SECRET_KEY)
+    const isRpc = url.pathname === "/rest/v1/rpc/ty_public_venue"
+    return new Response(
+      isRpc && !unavailable ? "null" : JSON.stringify({ code: "42501", message: "permission denied" }),
+      {
+        status: isRpc && !unavailable ? 200 : 403,
+        headers: { "Content-Type": "application/json" },
+      },
+    )
+  })
+  const ready = response()
+  await handler(request("GET", "/api?op=health"), ready)
+  assert.equal(ready.statusCode, 200)
+  assert.deepEqual(ready.value, { ready: true })
+  unavailable = true
+  const failed = response()
+  await handler(request("GET", "/api?op=health"), failed)
+  assert.equal(failed.statusCode, 503)
+  assert.deepEqual(failed.value, { ready: false })
+})

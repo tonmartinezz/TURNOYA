@@ -159,9 +159,7 @@ export default async function handler(req: Request, res: ServerResponse) {
       return send(res, 200, { url: conf.url, publishableKey: conf.publishable })
     if (op === "health" && req.method === "GET") {
       const { error } = await client(conf.url, conf.secret)
-        .from("ty_venues")
-        .select("id")
-        .limit(1)
+        .rpc("ty_public_venue", { p_slug: "turnoya-health-check" })
       return send(res, error ? 503 : 200, { ready: !error })
     }
     if (op === "venue" && req.method === "GET")

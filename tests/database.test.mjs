@@ -118,7 +118,7 @@ async function customer(t, action = "read", key = t.key) {
   ).rows[0].value
 }
 
-test("migration enables RLS and denies direct customer/staff table reads", async () => {
+test("migration enables RLS and restricts all API roles to granted RPCs", async () => {
   for (const table of [
     "ty_venues",
     "ty_tickets",
@@ -135,7 +135,7 @@ test("migration enables RLS and denies direct customer/staff table reads", async
       ).rows[0].relrowsecurity,
       true,
     )
-    for (const role of ["anon", "authenticated"])
+    for (const role of ["anon", "authenticated", "service_role"])
       await assert.rejects(
         as(role, owner, `select * from public.${table}`),
         /permission denied/,
