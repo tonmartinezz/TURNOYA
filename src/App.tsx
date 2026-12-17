@@ -1,14 +1,34 @@
 import { lazy, Suspense, useCallback, useState, type FormEvent } from "react"
-import { api } from "./live/api"
+import { api, ApiError, message } from "./live/api"
+import type { Venue } from "./live/types"
 import { Brand, ErrorBox, Notice, Page, QrPanel, usePoll } from "./live/shared"
 const Customer = lazy(() => import("./live/Customer")),
   Admin = lazy(() => import("./live/Admin")),
   Demo = lazy(() => import("./DemoApp"))
 function Landing() {
-  const [slug, setSlug] = useState("")
-  function join(e: FormEvent) {
+  const [slug, setSlug] = useState(""),
+    [checking, setChecking] = useState(false),
+    [error, setError] = useState("")
+  async function join(e: FormEvent) {
     e.preventDefault()
-    location.assign(`/v/${encodeURIComponent(slug.trim().toLowerCase())}`)
+    if (checking) return
+    const identifier = slug.trim().toLowerCase()
+    setChecking(true)
+    setError("")
+    try {
+      const venue = await api<Venue>("venue", { slug: identifier })
+      if (!venue?.id || venue.slug !== identifier)
+        throw new Error("No hem trobat cap comerç amb aquest identificador.")
+      location.assign(`/v/${encodeURIComponent(identifier)}`)
+    } catch (e) {
+      setError(
+        e instanceof ApiError && e.status === 404
+          ? "No hem trobat cap comerç amb aquest identificador. Revisa’l i torna-ho a provar."
+          : message(e),
+      )
+    } finally {
+      setChecking(false)
+    }
   }
   return (
     <Page wide>
@@ -33,14 +53,21 @@ function Landing() {
                 Identificador del comerç
                 <input
                   value={slug}
-                  onChange={(e) => setSlug(e.target.value)}
+                  onChange={(e) => {
+                    setSlug(e.target.value.trim().toLowerCase())
+                    setError("")
+                  }}
+                  disabled={checking}
                   placeholder="farmacia-central"
                   pattern="[a-z0-9][a-z0-9-]{2,59}"
                   required
                   maxLength={60}
                 />
               </label>
-              <button className="primary-button">Obrir la cua →</button>
+              <ErrorBox text={error} />
+              <button className="primary-button" disabled={checking}>
+                {checking ? "Comprovant l’identificador…" : "Obrir la cua →"}
+              </button>
             </form>
           </section>
           <section className="admin-card">

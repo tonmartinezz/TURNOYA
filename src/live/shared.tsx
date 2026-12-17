@@ -55,12 +55,14 @@ export function usePoll<T>(
 ) {
   const [data, setData] = useState<T | null>(null),
     [error, setError] = useState(""),
+    [errorStatus, setErrorStatus] = useState<number | null>(null),
     [loading, setLoading] = useState(true),
     [revision, setRevision] = useState(0)
   const refresh = () => setRevision((r) => r + 1)
   useEffect(() => {
     setData(null)
     setError("")
+    setErrorStatus(null)
     setLoading(true)
     if (!enabled) {
       setLoading(false)
@@ -78,6 +80,7 @@ export function usePoll<T>(
         if (active) {
           setData(result)
           setError("")
+          setErrorStatus(null)
         }
       } catch (e) {
         failed = true
@@ -85,6 +88,7 @@ export function usePoll<T>(
           if (e instanceof ApiError && [401, 403, 404].includes(e.status))
             setData(null)
           setError(message(e))
+          setErrorStatus(e instanceof ApiError ? e.status : null)
         }
       } finally {
         running = false
@@ -110,7 +114,7 @@ export function usePoll<T>(
       window.removeEventListener("focus", wake)
     }
   }, [task, enabled, delay, revision])
-  return { data, error, loading, refresh }
+  return { data, error, errorStatus, loading, refresh }
 }
 export function QrPanel({
   url,

@@ -41,7 +41,7 @@ export default function Customer({ slug }: { slug: string }) {
       }),
     [saved?.id, saved?.key],
   )
-  const ticketQuery = usePoll(fetchTicket, !!saved?.id)
+  const ticketQuery = usePoll(fetchTicket, !!saved?.id && !!venue)
   useEffect(() => {
     const t = ticketQuery.data
     if (t)
@@ -122,6 +122,46 @@ export default function Customer({ slug }: { slug: string }) {
   }
   const terminal =
     ticket && ["completed", "cancelled", "no_show"].includes(ticket.status)
+  if (!venue) {
+    const notFound = venueQuery.errorStatus === 404
+    return (
+      <Page>
+        <div className="phone-frame">
+          <section className="screen">
+            <Brand />
+            <main className="screen-content live-content">
+              {venueQuery.loading ? (
+                <Notice>Connectant amb l’establiment…</Notice>
+              ) : (
+                <>
+                  <h1>
+                    {notFound
+                      ? "No hem trobat aquest establiment"
+                      : "No podem obrir aquesta cua"}
+                  </h1>
+                  <ErrorBox text={venueQuery.error} />
+                  <p>
+                    {notFound
+                      ? "Comprova l’identificador del comerç o torna a escanejar el QR."
+                      : "Espera uns instants i torna-ho a provar."}
+                  </p>
+                  <a className="primary-button" href="/">
+                    Tornar a posar l’identificador
+                  </a>
+                  <button
+                    className="secondary-button"
+                    onClick={venueQuery.refresh}
+                  >
+                    Tornar a provar
+                  </button>
+                </>
+              )}
+            </main>
+          </section>
+        </div>
+      </Page>
+    )
+  }
   return (
     <Page>
       <div className="phone-frame">
@@ -138,9 +178,6 @@ export default function Customer({ slug }: { slug: string }) {
                 El navegador no permet guardar el torn. Mantén aquesta pàgina
                 oberta per no perdre l’accés.
               </Notice>
-            )}
-            {venueQuery.loading && !venue && (
-              <Notice>Connectant amb l’establiment…</Notice>
             )}
             {guide ? (
               <>
